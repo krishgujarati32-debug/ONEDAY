@@ -6,10 +6,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Bookmark,
   Boxes,
   ChevronRight,
   Command,
-  GraduationCap,
   Layers3,
   LayoutDashboard,
   Map,
@@ -23,18 +23,22 @@ import {
 } from "lucide-react";
 import { useLearning } from "./learning-provider";
 import { Modal, ProgressBar } from "./ui";
-import {
-  formatPercent,
-  progress,
-  subtopicIndex,
-  phaseIndex,
-} from "@/lib/progress";
+import { formatPercent, progress, requiredSubtopicIndex } from "@/lib/progress";
 const nav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/roadmap", label: "Learning roadmap", icon: Map },
+  { href: "/roadmap", label: "Roadmap", icon: Map },
   { href: "/projects", label: "Projects", icon: Layers3 },
-  { href: "/technology-stack", label: "Technology Stack", icon: Boxes },
+  { href: "/resources", label: "Resources", icon: BookOpen },
+  { href: "/saved", label: "Saved & notes", icon: Bookmark },
+  { href: "/technology-stack", label: "Technology stack", icon: Boxes },
 ];
+function activeRoute(path: string, href: string) {
+  return (
+    path === href ||
+    path.startsWith(href + "/") ||
+    (href === "/roadmap" && path.startsWith("/learn/"))
+  );
+}
 type SearchResult = {
   label: string;
   type: string;
@@ -79,7 +83,7 @@ function SearchPalette({
     };
   }, [open, query]);
   return (
-    <Modal open={open} onClose={onClose} title="Find your next idea">
+    <Modal open={open} onClose={onClose} title="Search learning content">
       <div className="palette-input">
         <Search size={20} />
         <input
@@ -167,7 +171,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   } = useLearning();
   const [search, setSearch] = useState(false),
     [mobile, setMobile] = useState(false);
-  const p = progress(subtopicIndex, state);
+  const p = progress(requiredSubtopicIndex, state);
   const name =
     state.settings.name || user?.email?.split("@")[0] || "Your learning space";
   useEffect(() => {
@@ -213,9 +217,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       prior?.focus();
     };
   }, [mobile]);
-  const current = nav.find((n) =>
-    n.href === "/" ? path === "/" : path.startsWith(n.href),
-  );
+  const current = nav.find((n) => activeRoute(path, n.href));
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">
@@ -239,8 +241,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Command size={21} />
           </span>
           <span>
-            engineer<span className="brand-dot">.</span>
-            <small>AI SYSTEMS LEARNING OS</small>
+            ONEDAY<span className="brand-dot">.</span>
+            <small>AI SYSTEMS ENGINEERING</small>
           </span>
         </Link>
         <button
@@ -250,55 +252,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
         >
           <X size={20} />
         </button>
-        <div className="workspace-badge">
-          <span className="workspace-icon">
-            <GraduationCap size={18} />
-          </span>
-          <div>
-            <strong>Personal workspace</strong>
-            <small>Your path to AI engineering</small>
-          </div>
-          <ChevronRight size={14} />
-        </div>
-        <span className="sidebar-label">WORKSPACE</span>
+        <span className="sidebar-label focused-nav-label">LEARN</span>
         <nav aria-label="Main navigation">
           {nav.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className={`nav-item ${(href === "/" ? path === href : path.startsWith(href)) ? "active" : ""}`}
-              aria-current={
-                (href === "/" ? path === href : path.startsWith(href))
-                  ? "page"
-                  : undefined
-              }
+              className={`nav-item ${activeRoute(path, href) ? "active" : ""}`}
+              aria-current={activeRoute(path, href) ? "page" : undefined}
               onClick={() => setMobile(false)}
             >
               <Icon size={18} />
               <span>{label}</span>
-              {href === "/roadmap" && <small>{phaseIndex.length}</small>}
             </Link>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="journey-card">
+          <div className="journey-card focused-sidebar-progress">
             <div className="between">
-              <span className="journey-icon">
-                <BookOpen size={17} />
-              </span>
-              <span className="tiny-dot" />
-            </div>
-            <strong>A little better, every day.</strong>
-            <p>Great engineers are built one concept at a time.</p>
-            <div className="between">
-              <small>LEARNING PROGRESS</small>
+              <small>Main path progress</small>
               <b>{ready ? formatPercent(p.percent) : "…"}</b>
             </div>
             <ProgressBar value={p.percent} label="Curriculum progress" />
-            <Link href="/roadmap">
-              Keep exploring
-              <ArrowUpRight size={15} />
-            </Link>
           </div>
           <Link
             href="/settings"
@@ -336,17 +311,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Menu size={20} />
             </button>
             <span className="breadcrumb">
-              <span>Workspace</span>
+              <span>ONEDAY</span>
               <ChevronRight size={13} />
               <strong>
-                {current?.label ??
-                  (path.startsWith("/learn")
-                    ? "Learning room"
-                    : path.startsWith("/settings")
+                {path.startsWith("/learn")
+                  ? "Learning room"
+                  : (current?.label ??
+                    (path.startsWith("/settings")
                       ? "Account & data"
                       : path.startsWith("/auth")
                         ? "Account"
-                        : "Learning roadmap")}
+                        : "Home"))}
               </strong>
             </span>
           </div>
@@ -425,15 +400,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
         <footer className="app-footer">
-          <span>
-            engineer.{" "}
-            <span className="muted">
-              Build understanding. Build real things.
-            </span>
-          </span>
-          <span>
-            Made for the long run <span className="footer-dot">✳</span>
-          </span>
+          <span>ONEDAY</span>
+          <span>AI Systems Engineering</span>
         </footer>
       </div>
       <SearchPalette open={search} onClose={() => setSearch(false)} />

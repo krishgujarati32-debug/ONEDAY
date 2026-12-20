@@ -263,8 +263,8 @@ export const foundationCategories = [
         "SQLAlchemy",
         "core",
         "L3",
-        "v2-db-pool",
-        "v2-db-acid",
+        "v5-api-sqlalchemy",
+        "v5-api-postgres",
         "Use Core and ORM APIs with bound queries and scoped transactions.",
         "Give FastAPI a persistence boundary with predictable rollback and cleanup.",
         "Create an engine and session and explain who owns the transaction.",
@@ -272,7 +272,7 @@ export const foundationCategories = [
         "https://docs.sqlalchemy.org/en/21/tutorial/",
         {
           practice: true,
-          revisit: ["v5-api-sqlalchemy"],
+          revisit: ["v2-db-pool"],
           compatibility:
             "SQLAlchemy 2.1 requires Python 3.11 or newer. Resolve Psycopg and Alembic together and verify a migration and session rollback.",
         },

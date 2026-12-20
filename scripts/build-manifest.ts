@@ -1,3 +1,4 @@
+import { planById } from "../src/data/learning-path";
 import { writeFileSync } from "node:fs";
 import {
   phases,
@@ -27,9 +28,14 @@ export function buildManifest() {
     topics: topics.map((topic) => ({
       id: topic.id,
       slug: topic.slug,
-      title: topic.title,
+      title: planById.get(topic.id)?.title ?? topic.title,
       phase: topic.phase,
       priority: topic.priority,
+      stageId: topic.stageId,
+      category: topic.category,
+      learningDepth: topic.learningDepth,
+      mergedInto: topic.mergedInto ?? null,
+      referenceTopicIds: topic.referenceTopicIds,
       difficulty: topic.difficulty,
       hours: topic.hours,
       prerequisites: topic.prerequisites,

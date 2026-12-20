@@ -9433,8 +9433,8 @@
       "target": "algorithms"
     },
     "maths": {
-      "disposition": "archived",
-      "reason": "The active reference set uses verified sources relevant to the fixed stack."
+      "disposition": "preserved",
+      "target": "maths"
     },
     "information-theory": {
       "disposition": "archived",
@@ -9489,8 +9489,8 @@
       "target": "git"
     },
     "web": {
-      "disposition": "archived",
-      "reason": "The active reference set uses verified sources relevant to the fixed stack."
+      "disposition": "preserved",
+      "target": "web"
     },
     "typescript": {
       "disposition": "archived",
@@ -9617,12 +9617,12 @@
       "target": "github-actions"
     },
     "celery": {
-      "disposition": "archived",
-      "reason": "The active reference set uses verified sources relevant to the fixed stack."
+      "disposition": "preserved",
+      "target": "celery"
     },
     "prompt-engineering": {
-      "disposition": "archived",
-      "reason": "The active reference set uses verified sources relevant to the fixed stack."
+      "disposition": "preserved",
+      "target": "prompt-engineering"
     }
   },
   "projects": {

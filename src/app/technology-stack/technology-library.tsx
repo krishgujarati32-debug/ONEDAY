@@ -1,27 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowRight, ArrowUpRight, ChevronRight, Search } from "lucide-react";
 import { Empty, PageHeading, Pill } from "@/components/ui";
-import { depthLabels } from "@/data/course-v5-types";
-import {
-  technologyStatuses,
-  type TechnologyStatus,
-} from "@/data/technology-card-types";
+
 import type { StackTechnology, technologyGroups } from "@/data/technologies";
 
-const tones = {
-  core: "purple",
-  supporting: "green",
-  advanced: "amber",
-} as const;
-const statusDescription = {
-  core: "Required on the main learning path.",
-  supporting: "Helps implement or operate the core stack.",
-  advanced: "Taught later in the same sequence after its foundations.",
-} as const;
-const statuses = Object.keys(technologyStatuses) as TechnologyStatus[];
 const dateFormat = new Intl.DateTimeFormat("en", {
   dateStyle: "long",
   timeZone: "UTC",
@@ -30,10 +15,25 @@ const phaseLabel = (phase: number) => "Phase " + String(phase).padStart(2, "0");
 
 type ToolLink = Pick<StackTechnology, "id" | "name">;
 
+function subscribeHash(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+
+function currentHash() {
+  return window.location.hash.slice(1);
+}
+
+function learningDepth(tool: StackTechnology) {
+  if (tool.depthLevel === "L1") return "L1 — Understand";
+  if (tool.depthLevel === "L2") return "L2 — Implement";
+  return "L3 — Project Application";
+}
+
 function LearningLink({ link }: { link: StackTechnology["start"] }) {
   return (
     <Link href={link.href} prefetch={false}>
-      {phaseLabel(link.phaseNumber)} · {link.lessonTitle}
+      {phaseLabel(link.stageNumber)} · {link.lessonTitle}
       <ArrowUpRight size={13} aria-hidden="true" />
     </Link>
   );
@@ -66,7 +66,6 @@ function Card({
         <span className="technology-monogram" aria-hidden="true">
           {tool.iconKey}
         </span>
-        <Pill tone={tones[tool.status]}>{technologyStatuses[tool.status]}</Pill>
       </div>
       <h3 id={tool.id + "-title"}>{tool.name}</h3>
       <p className="technology-description">{tool.description}</p>
@@ -76,10 +75,10 @@ function Card({
           href={tool.start.href}
           prefetch={false}
           aria-label={
-            "Learn " + tool.name + " in " + phaseLabel(tool.start.phaseNumber)
+            "Learn " + tool.name + " in " + phaseLabel(tool.start.stageNumber)
           }
         >
-          {phaseLabel(tool.start.phaseNumber)}
+          {phaseLabel(tool.start.stageNumber)}
           <ArrowRight size={13} aria-hidden="true" />
         </Link>
       </div>
@@ -100,8 +99,8 @@ function Card({
                 : "Where it fits"}
             </dt>
             <dd className="technology-topic-links">
-              <Link href={tool.start.phaseHref} prefetch={false}>
-                {phaseLabel(tool.start.phaseNumber)} · {tool.start.phaseTitle}
+              <Link href={tool.start.stageHref} prefetch={false}>
+                {phaseLabel(tool.start.stageNumber)} · {tool.start.stageTitle}
               </Link>
               <Link href={tool.start.href} prefetch={false}>
                 {tool.start.topicTitle}
@@ -122,9 +121,7 @@ function Card({
           <div>
             <dt>How deeply to learn it</dt>
             <dd>
-              <strong>
-                {tool.depthLevel} · {depthLabels[tool.depthLevel]}
-              </strong>
+              <strong>{learningDepth(tool)}</strong>
               <p>{tool.requiredDepth}</p>
             </dd>
           </div>
@@ -185,12 +182,6 @@ function Card({
               </dd>
             </div>
           )}
-          {tool.compatibility && (
-            <div>
-              <dt>Compatibility</dt>
-              <dd>{tool.compatibility}</dd>
-            </div>
-          )}
         </dl>
       </details>
     </article>
@@ -207,6 +198,7 @@ export function TechnologyLibrary({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [anchor, setAnchor] = useState<{ id: string } | null>(null);
+  const hash = useSyncExternalStore(subscribeHash, currentHash, () => "");
   const all = groups.flatMap((group) => group.cards);
   const byId = new Map(all.map((card) => [card.id, card]));
   const words = query.toLowerCase().trim().split(/\s+/);
@@ -236,33 +228,27 @@ export function TechnologyLibrary({
   }
 
   useEffect(() => {
-    if (!anchor) return;
-    document.getElementById(anchor.id)?.scrollIntoView({ block: "start" });
-  }, [anchor]);
+    const id = anchor?.id ?? hash;
+    if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [anchor, hash]);
 
   return (
     <div className="technology-library">
       <PageHeading
-        eyebrow="ENGINEERING STACK"
         title="Technology stack"
-        description="See where each tool fits in the AI Systems Engineer roadmap and which exercise to start with."
-        action={<Pill tone="purple">{all.length} tools</Pill>}
+        description="Find the tools used in the nine phases and jump to their first practical lesson."
+        action={
+          <Pill tone="purple">
+            {all.filter((tool) => tool.status === "core").length} primary tools
+          </Pill>
+        }
       />
-      <div className="technology-legend">
-        {statuses.map((status) => (
-          <div key={status}>
-            <Pill tone={tones[status]}>{technologyStatuses[status]}</Pill>
-            <span>{statusDescription[status]}</span>
-          </div>
-        ))}
-      </div>
       <p className="technology-verified muted">
-        Last verified{" "}
+        Reference snapshot{" "}
         <time dateTime={verifiedAt}>
           {dateFormat.format(new Date(verifiedAt))}
         </time>
-        . Release numbers describe individual tools. Use the compatibility notes
-        to choose a shared environment.
+        .
       </p>
       <div className="library-toolbar">
         <label className="search-field">
@@ -274,6 +260,7 @@ export function TechnologyLibrary({
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
+
         <select
           aria-label="Technology category"
           value={category}
@@ -293,7 +280,7 @@ export function TechnologyLibrary({
       {count === 0 && (
         <Empty
           title="No tools match that search"
-          description="Try a broader term or choose every category."
+          description="Try searching all tools or choosing another category."
         />
       )}
       {visible.map((group) => (

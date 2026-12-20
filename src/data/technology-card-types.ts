@@ -1,9 +1,9 @@
 import type { TargetDepth } from "./course-v5-types";
 
 export const technologyStatuses = {
-  core: "Core",
-  supporting: "Supporting",
-  advanced: "Advanced",
+  core: "Primary",
+  supporting: "Reference",
+  advanced: "Learn later",
 } as const;
 
 export type TechnologyStatus = keyof typeof technologyStatuses;

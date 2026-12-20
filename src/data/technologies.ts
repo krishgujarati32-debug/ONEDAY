@@ -5,6 +5,7 @@ import { modelCategories } from "./technology-models";
 import { serviceCategories } from "./technology-services";
 import { operationCategories } from "./technology-operations";
 import { releases } from "./technology-releases";
+import { learningStages, planById } from "./learning-path";
 
 const categories: readonly TechnologyCategory[] = [
   ...foundationCategories,
@@ -13,11 +14,51 @@ const categories: readonly TechnologyCategory[] = [
   ...operationCategories,
 ];
 
+// The full catalog preserves old resource links. Only these tools are taught.
+const primaryIds = new Set([
+  "linux",
+  "bash",
+  "git",
+  "python",
+  "pytest",
+  "docker-compose",
+  "postgresql",
+
+  "numpy",
+  "pandas",
+  "scikit-learn",
+  "pytorch",
+  "hugging-face",
+  "fastapi",
+  "pydantic",
+  "openai-api",
+  "gemini-api",
+
+  "pgvector",
+  "redis",
+  "celery",
+  "docker",
+  "github-actions",
+  "aws",
+]);
+
+function learningStatus(id: string) {
+  return id === "kafka"
+    ? ("advanced" as const)
+    : primaryIds.has(id)
+      ? ("core" as const)
+      : ("supporting" as const);
+}
+
 function learningLink(id: string) {
   const topic = topicById[id];
-  const lesson =
-    topic?.subtopics.find((item) => item.workedExample) ?? topic?.subtopics[0];
+  const required = topic?.subtopics.filter((item) => item.priority === "core");
+  const lessons = required?.length ? required : topic?.subtopics;
+  const lesson = lessons?.find((item) => item.workedExample) ?? lessons?.[0];
   const phase = topic && phaseByNumber[topic.phase];
+  const stageNumber =
+    learningStages.findIndex((stage) => stage.id === topic?.stageId) + 1;
+  const stage = learningStages[stageNumber - 1];
   if (!topic || !lesson || !phase) {
     throw new Error("Technology catalog has an invalid learning topic: " + id);
   }
@@ -26,8 +67,11 @@ function learningLink(id: string) {
     phaseNumber: phase.number,
     phaseTitle: phase.title,
     phaseHref: "/roadmap/" + phase.slug,
+    stageNumber,
+    stageTitle: stage?.title ?? phase.shortTitle,
+    stageHref: stage ? "/roadmap#" + stage.id : "/roadmap",
     topicId: topic.id,
-    topicTitle: topic.title,
+    topicTitle: planById.get(id)?.title ?? topic.title,
     lessonId: lesson.id,
     lessonTitle: lesson.title,
     href: "/learn/" + topic.slug + "#" + lesson.id,
@@ -51,7 +95,7 @@ export const technologyGroups = categories.map(([categoryId, label, rows]) => ({
       [
         id,
         name,
-        status,
+        ,
         depthLevel,
         topic,
         prerequisite,
@@ -68,7 +112,7 @@ export const technologyGroups = categories.map(([categoryId, label, rows]) => ({
       name,
       categoryId,
       sequence: index + 1,
-      status,
+      status: learningStatus(id),
       depthLevel,
       description,
       purpose,

@@ -5,8 +5,8 @@ import { configured } from "@/lib/supabase/config";
 import "./globals.css";
 export const metadata: Metadata = {
   title: {
-    default: "AI Systems Engineer — Learning Roadmap",
-    template: "%s · engineer.",
+    default: "ONEDAY — AI Systems Engineering",
+    template: "%s · ONEDAY",
   },
   description:
     "From programming fundamentals to intelligent, scalable AI systems. A practical curriculum with detailed lessons, projects and personal progress tracking.",
@@ -25,7 +25,8 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body>
+      {/* Browser extensions can add __processed_* attributes before hydration. */}
+      <body suppressHydrationWarning>
         <LearningProvider configured={configured}>
           <Shell>{children}</Shell>
         </LearningProvider>

@@ -3,9 +3,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, Boxes, Braces, Search } from "lucide-react";
 import { resources } from "@/data/resources";
-import { projects } from "@/data/projects";
+import {
+  portfolioProjects,
+  projects,
+  requiredProjectMilestones,
+  type LearningProject,
+} from "@/data/projects";
+import legacyIndex from "@/data/legacy-index.json";
+import legacyProjects from "@/data/projects-outline.json";
+import { resources as previousResources } from "@/data/legacy-resources";
 import { topicIndex, formatPercent } from "@/lib/progress";
-import type { Project } from "@/lib/types";
 import { useLearning } from "./learning-provider";
 import {
   BookmarkButton,
@@ -15,98 +22,166 @@ import {
   Pill,
   ProgressBar,
 } from "./ui";
+
+const historicalProjectTitles: Record<string, string> = {
+  ...Object.fromEntries(
+    legacyProjects.map((p) => ["project-" + p.number, p.title]),
+  ),
+  "portfolio-rag-backend": "Production-Oriented LLM and RAG Backend",
+  "portfolio-mcp-orchestration": "AI Orchestration and MCP Service",
+};
+
+const archivedTitles = new Map([
+  ...legacyIndex.flatMap((phase) =>
+    phase.topics.flatMap((topic) => [
+      ["topic:" + topic.id, topic.title] as const,
+      ...topic.subtopics.map(
+        (lesson) => ["subtopic:" + lesson.id, lesson.title] as const,
+      ),
+    ]),
+  ),
+  ...Object.entries(historicalProjectTitles).map(
+    ([id, title]) => ["project:" + id, title] as const,
+  ),
+  ...previousResources.map(
+    (resource) => ["resource:" + resource.id, resource.title] as const,
+  ),
+]);
+
+function ProjectCard({ project }: { project: LearningProject }) {
+  const { state } = useLearning();
+  const milestones = requiredProjectMilestones(project);
+  const complete = milestones.filter(
+    ({ index }) => state.projectChecks[`${project.id}.${index}`],
+  ).length;
+  const percent = (complete / milestones.length) * 100;
+
+  return (
+    <article className="build-card">
+      <div className="build-card-visual">
+        <span>{project.subtitle.toUpperCase()}</span>
+        <div className="build-icon">
+          {project.id === "portfolio-ccai" ? (
+            <Braces size={42} strokeWidth={1.3} />
+          ) : (
+            <Boxes size={42} strokeWidth={1.3} />
+          )}
+        </div>
+        <Pill tone="purple">{project.difficulty}</Pill>
+      </div>
+      <div className="build-card-body">
+        <h2>
+          <Link href={"/projects/" + project.slug}>{project.title}</Link>
+        </h2>
+        <p>{project.purpose}</p>
+        <div className="tech-tags">
+          {project.technologies.slice(0, 4).map((technology) => (
+            <span key={technology}>{technology}</span>
+          ))}
+        </div>
+        <div className="build-progress">
+          <div className="between">
+            <span>
+              {complete}/{milestones.length} milestones
+            </span>
+            <span>{formatPercent(percent)}</span>
+          </div>
+          <ProgressBar
+            value={percent}
+            label={project.title + " requirements"}
+          />
+        </div>
+        <Link className="text-link" href={"/projects/" + project.slug}>
+          Open the build plan <ArrowRight size={15} />
+        </Link>
+      </div>
+    </article>
+  );
+}
+
 export function ProjectLibrary() {
   const { state } = useLearning();
+  const archivedChecks = Object.entries(state.projectChecks).filter(
+    ([key]) => !portfolioProjects.some((p) => key.startsWith(p.id + ".")),
+  );
   return (
     <>
       <PageHeading
-        eyebrow="KNOWLEDGE BECOMES CAPABILITY WHEN YOU BUILD"
-        title="Your ideas, engineered."
-        description="Five backend and engineering builds that lead to the CCAI capstone."
+        title="Build your portfolio"
+        description="Four projects in learning order, from your first working model to a production-ready AI backend."
       />
-      <div className="flagship-banner">
-        <div className="flagship-mark">
-          <Braces size={33} />
-        </div>
-        <div>
-          <span className="eyebrow">THE NORTH-STAR PROJECT</span>
-          <h2>CCAI — Centralized Contextual AI</h2>
-          <p>A model-routing platform that connects everything you learn.</p>
-        </div>
-        <Link
-          href={"/projects/" + projects.at(-1)!.slug}
-          className="button button-secondary"
-        >
-          Explore the flagship
-          <ArrowUpRight size={16} />
-        </Link>
-      </div>
       <div className="projects-grid">
-        {projects.map((p, index) => {
-          const complete = p.requirements.filter(
-            (_, i) => state.projectChecks[`${p.id}.${i}`],
-          ).length;
-          return (
-            <article className="build-card" key={p.id}>
-              <div className="build-card-visual">
-                <span>PROJECT {String(index + 1).padStart(2, "0")}</span>
-                <div className="build-icon">
-                  {index === projects.length - 1 ? (
-                    <Braces size={42} strokeWidth={1.3} />
-                  ) : (
-                    <Boxes size={42} strokeWidth={1.3} />
-                  )}
-                </div>
-                <Pill tone="purple">{p.difficulty}</Pill>
-              </div>
-              <div className="build-card-body">
-                <h2>
-                  <Link href={"/projects/" + p.slug}>{p.title}</Link>
-                </h2>
-                <p>{p.purpose}</p>
-                <div className="tech-tags">
-                  {p.technologies.slice(0, 4).map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-                <div className="build-progress">
-                  <div className="between">
-                    <span>
-                      {complete}/{p.requirements.length} milestones
-                    </span>
-                    <span>
-                      {formatPercent((complete / p.requirements.length) * 100)}
-                    </span>
-                  </div>
-                  <ProgressBar
-                    value={(complete / p.requirements.length) * 100}
-                    label={p.title + " requirements"}
-                  />
-                </div>
-                <Link className="text-link" href={"/projects/" + p.slug}>
-                  Open the build plan
-                  <ArrowRight size={15} />
-                </Link>
-              </div>
-            </article>
-          );
-        })}
+        {portfolioProjects.map((project) => (
+          <ProjectCard key={project.id} project={project} />
+        ))}
       </div>
+
+      {archivedChecks.length > 0 && (
+        <details className="content-card top-space">
+          <summary>Previous project checklist history</summary>
+          <ul className="plain-list">
+            {archivedChecks.map(([key, checked]) => {
+              const [id, index] = key.split(".");
+              const previous = projects.find((p) => p.id === id);
+              const original = legacyProjects.find(
+                (p) => "project-" + p.number === id,
+              );
+              return (
+                <li key={key}>
+                  {previous?.title ?? historicalProjectTitles[id] ?? id} ·{" "}
+                  {previous?.requirements[Number(index)] ??
+                    original?.requirements[Number(index)] ??
+                    `Milestone ${Number(index) + 1}`}{" "}
+                  · {checked ? "Completed" : "Unchecked"}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
-export function ProjectWorkspace({ project }: { project: Project }) {
+export function ProjectWorkspace({ project }: { project: LearningProject }) {
   const { state, ready, pending, mutate } = useLearning();
-  const done = project.requirements.filter(
-    (_, i) => state.projectChecks[`${project.id}.${i}`],
+  const required = requiredProjectMilestones(project);
+  const done = required.filter(
+    ({ index }) => state.projectChecks[`${project.id}.${index}`],
   ).length;
+
+  function checkbox(index: number, text: string) {
+    const itemKey = `${project.id}.${index}`;
+    return (
+      <label
+        key={itemKey}
+        className={state.projectChecks[itemKey] ? "checked" : ""}
+      >
+        <input
+          type="checkbox"
+          checked={Boolean(state.projectChecks[itemKey])}
+          disabled={!ready || pending}
+          onChange={(event) => {
+            const checked = event.currentTarget.checked;
+            void mutate(
+              (s) => ({
+                ...s,
+                projectChecks: { ...s.projectChecks, [itemKey]: checked },
+              }),
+              "Project checklist saved.",
+            );
+          }}
+        />
+        <span>{text}</span>
+      </label>
+    );
+  }
   return (
     <>
       <section className="content-card">
         <div className="between">
           <h2>Your milestones</h2>
           <span className="muted">
-            {done}/{project.requirements.length}
+            {done}/{required.length}
           </span>
         </div>
         <p>
@@ -115,38 +190,26 @@ export function ProjectWorkspace({ project }: { project: Project }) {
           lessons.
         </p>
         <ProgressBar
-          value={(done / project.requirements.length) * 100}
+          value={(done / required.length) * 100}
           label="Project requirements"
         />
         <div className="project-checklist">
-          {project.requirements.map((r, i) => (
-            <label
-              className={
-                state.projectChecks[`${project.id}.${i}`] ? "checked" : ""
-              }
-              key={r}
-            >
-              <input
-                type="checkbox"
-                checked={Boolean(state.projectChecks[`${project.id}.${i}`])}
-                disabled={!ready || pending}
-                onChange={(e) =>
-                  void mutate(
-                    (s) => ({
-                      ...s,
-                      projectChecks: {
-                        ...s.projectChecks,
-                        [`${project.id}.${i}`]: e.target.checked,
-                      },
-                    }),
-                    "Project checklist saved.",
-                  )
-                }
-              />
-              <span>{r}</span>
-            </label>
-          ))}
+          {required.map(({ index, text }) => checkbox(index, text))}
         </div>
+        {project.optionalRequirementIndices.some((index) =>
+          Object.hasOwn(state.projectChecks, project.id + "." + index),
+        ) && (
+          <details className="top-space">
+            <summary>Previous checklist records</summary>
+            <div className="project-checklist">
+              {project.optionalRequirementIndices
+                .filter((index) =>
+                  Object.hasOwn(state.projectChecks, project.id + "." + index),
+                )
+                .map((index) => checkbox(index, project.requirements[index]))}
+            </div>
+          </details>
+        )}
       </section>
       <section className="content-card top-space">
         <NotesEditor
@@ -161,11 +224,16 @@ export function SavedLibrary() {
   const { state } = useLearning();
   const [tab, setTab] = useState("bookmarks"),
     [query, setQuery] = useState("");
-  const records = [
+  const records: {
+    key: string;
+    title: string;
+    description: string;
+    href?: string;
+  }[] = [
     ...topicIndex.map((t) => ({
       key: "topic:" + t.id,
       title: t.title,
-      description: "Topic · Phase " + t.phase,
+      description: t.category ? "Topic · " + t.category : "Previous topic",
       href: "/learn/" + t.slug,
     })),
     ...topicIndex.flatMap((t) =>
@@ -189,6 +257,26 @@ export function SavedLibrary() {
       href: r.url,
     })),
   ];
+  const activeKeys = new Set(records.map((record) => record.key));
+  for (const key of new Set([
+    ...state.bookmarks,
+    ...Object.keys(state.notes),
+  ])) {
+    if (activeKeys.has(key)) continue;
+    const [kind, id] = key.split(":");
+    const previousResource =
+      kind === "resource"
+        ? previousResources.find(
+            (item) => item.id === id && item.verificationStatus === "verified",
+          )
+        : undefined;
+    records.push({
+      key,
+      title: archivedTitles.get(key) ?? id,
+      description: "Archived " + (kind === "subtopic" ? "lesson" : kind),
+      href: previousResource?.url,
+    });
+  }
   const list = records.filter(
     (r) =>
       (tab === "bookmarks"
@@ -248,12 +336,25 @@ export function SavedLibrary() {
               <div>
                 <span className="eyebrow">{r.description}</span>
                 <h3>
-                  <Link href={r.href}>
-                    {r.title}
-                    <ArrowUpRight size={16} />
-                  </Link>
+                  {r.href ? (
+                    <Link href={r.href}>
+                      {r.title}
+                      <ArrowUpRight size={16} />
+                    </Link>
+                  ) : (
+                    r.title
+                  )}
                 </h3>
-                {tab === "notes" && <p>{state.notes[r.key]}</p>}
+                {tab === "notes" &&
+                  (r.href ? (
+                    <p>{state.notes[r.key]}</p>
+                  ) : (
+                    <NotesEditor
+                      key={r.key}
+                      itemKey={r.key}
+                      label="Archived personal notes"
+                    />
+                  ))}
               </div>
               {tab === "bookmarks" && <BookmarkButton itemKey={r.key} small />}
             </article>

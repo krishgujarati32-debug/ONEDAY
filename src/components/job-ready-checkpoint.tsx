@@ -12,7 +12,7 @@ type Props = {
     id: string;
     title: string;
     href: string;
-    milestoneCount: number;
+    milestoneIndices: number[];
   }[];
 };
 
@@ -24,11 +24,8 @@ export function JobReadyCheckpoint({ foundations, criteria, projects }: Props) {
   const foundationsDone = foundations.filter(
     (topic) => topicStatus(topic.subtopics, state, topic.id) === "completed",
   ).length;
-  const finishedProjects = projects.filter(({ id, milestoneCount }) =>
-    Array.from(
-      { length: milestoneCount },
-      (_, i) => state.projectChecks[id + "." + i],
-    ).every(Boolean),
+  const finishedProjects = projects.filter(({ id, milestoneIndices }) =>
+    milestoneIndices.every((index) => state.projectChecks[id + "." + index]),
   );
   const complete =
     foundationsDone === foundations.length &&
@@ -39,14 +36,13 @@ export function JobReadyCheckpoint({ foundations, criteria, projects }: Props) {
     <section className="content-card" id="job-ready-foundation">
       <h2>Job-Ready Foundation Checkpoint</h2>
       <p>
-        Use this checkpoint after the Phase 12 deployment and security
-        foundation. Reproduce the evidence and demonstrate two working portfolio
-        projects. The checklist records your preparation and self-assessment.
+        Review your foundation skills and professional AI systems practice.
+        Demonstrate two working portfolio projects and record your evidence as a
+        self-assessment.
       </p>
       <ul className="plain-list">
         <li>
-          {foundationsDone}/{foundations.length} deployment foundation topics
-          complete
+          {foundationsDone}/{foundations.length} core foundation topics complete
         </li>
         <li>
           {skillsDone}/{criteria.length} skill demonstrations recorded
@@ -100,10 +96,6 @@ export function JobReadyCheckpoint({ foundations, criteria, projects }: Props) {
         {complete
           ? "Foundation checkpoint recorded."
           : "Complete the foundation topics, skill demonstrations and two project builds to record the checkpoint."}
-      </p>
-      <p>
-        Kubernetes, Terraform, advanced production operations and the CCAI
-        capstone follow later in the curriculum.
       </p>
     </section>
   );

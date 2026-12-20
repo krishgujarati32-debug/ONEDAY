@@ -15,21 +15,27 @@ import {
   formatPercent,
   progress,
   recommend,
+  requiredOrderedLessons,
+  requiredSubtopicIndex,
+  requiredTopicIndex,
   subtopicIndex,
+  topicEvidenceId,
   topicIndex,
+  topicNeighbors,
   topicStatus,
   weeklyActivity,
 } from "../src/lib/progress";
 import { safeNextPath } from "../src/lib/slug";
 test("all master topics, lesson order, educational content and references are valid", () => {
   const counts = validateCurriculum();
-  assert.equal(counts.phases, 14);
-  assert.equal(counts.lessons, orderedLessons.length);
+  assert.equal(counts.phases, 9);
+  assert.equal(counts.lessons, requiredOrderedLessons.length);
+  assert.equal(counts.sourceLessons, orderedLessons.length);
 });
 test("new learners start at a real zero and the first topic", () => {
   const state = emptyState();
-  assert.equal(progress(subtopicIndex, state).percent, 0);
-  assert.equal(recommend(state)?.id, "0.1");
+  assert.equal(progress(requiredSubtopicIndex, state).percent, 0);
+  assert.equal(recommend(state)?.id, "1.1");
   assert.equal(state.sessions.length, 0);
 });
 test("progress has the requested fractional precision and revision is not completion", () => {
@@ -59,18 +65,23 @@ test("retired completions remain in state and receive no new credit", () => {
   };
   assert.deepEqual(stateSchema.parse(state), state);
   assert.equal(progress(subtopicIndex, state).completed, 1);
-  assert.equal(nextLesson(state)?.lesson.id, "0.1.2");
+  assert.equal(nextLesson(state)?.lesson.id, "1.1.1");
   assert.equal(state.progress["v2-http-contract"], undefined);
 });
 test("topic completion requires every actual lesson; revision takes precedence", () => {
   const state = emptyState();
-  const t = topicIndex[0];
+  const t = requiredTopicIndex[0];
   for (const s of t.subtopics)
     state.progress[s.id] = {
       status: "completed",
       completedAt: new Date().toISOString(),
     };
   assert.equal(topicStatus(t.subtopics, state), "completed");
+  assert.equal(recommend(state)?.id, t.id);
+  state.progress[topicEvidenceId(t.id)!] = {
+    status: "completed",
+    completedAt: "2026-11-01T06:00:00.000Z",
+  };
   assert.notEqual(recommend(state)?.id, t.id);
   state.progress[t.subtopics[0].id] = {
     status: "needs_revision",
@@ -80,8 +91,8 @@ test("topic completion requires every actual lesson; revision takes precedence",
 });
 test("continue follows the fixed sequence even after a later topic was visited", () => {
   const state = emptyState();
-  state.lastTopic = topicIndex[2].id;
-  assert.equal(continueTopic(state)?.id, topicIndex[0].id);
+  state.lastTopic = requiredTopicIndex[2].id;
+  assert.equal(continueTopic(state)?.id, requiredTopicIndex[0].id);
   const current = nextLesson(state)!;
   assert.equal(current.number, "01.01.01");
   assert.equal(lessonNeighbors(current.lesson.id)?.previous, undefined);
@@ -93,24 +104,100 @@ test("continue follows the fixed sequence even after a later topic was visited",
   assert.deepEqual(nextLesson(state), next);
   assert.equal(nextLesson(state, []), null);
   assert.equal(progress([], state).percent, 0);
-  for (const phase of new Set(orderedLessons.map((entry) => entry.phase.id))) {
-    const first = orderedLessons.findIndex((entry) => entry.phase.id === phase);
-    if (first)
-      assert.equal(
-        lessonNeighbors(orderedLessons[first].lesson.id)?.previous?.href,
-        orderedLessons[first - 1].href,
-      );
+  for (const [index, { lesson }] of requiredOrderedLessons.entries()) {
+    assert.equal(
+      lessonNeighbors(lesson.id)?.next?.href,
+      requiredOrderedLessons[index + 1]?.href,
+    );
   }
 });
-test("a completed curriculum has no invented next lesson", () => {
+test("completing the required curriculum ends the recommendation and keeps earlier records accessible", () => {
   const state = emptyState();
-  for (const s of subtopicIndex)
+  for (const s of requiredSubtopicIndex)
     state.progress[s.id] = {
       status: "completed",
       completedAt: new Date().toISOString(),
     };
+  for (const topic of requiredTopicIndex) {
+    const id = topicEvidenceId(topic.id);
+    if (id)
+      state.progress[id] = {
+        status: "completed",
+        completedAt: "2026-11-01T06:00:00.000Z",
+      };
+  }
   assert.equal(recommend(state), null);
-  assert.equal(progress(subtopicIndex, state).percent, 100);
+  assert.equal(progress(requiredSubtopicIndex, state).percent, 100);
+  assert.ok(progress(subtopicIndex, state).percent < 100);
+  const reference = topicIndex.find((topic) => topic.priority === "optional")!;
+  assert.ok(lessonNeighbors(reference.subtopics[0].id));
+  const referenceNext = topicNeighbors(reference.id)?.next;
+  if (referenceNext)
+    assert.fail("History must not become a separate learning path");
+});
+test("the focused sequence, archived lesson data and bookmarks coexist in version 1 state", () => {
+  const state = emptyState();
+  const completed = {
+    status: "completed",
+    completedAt: "2026-11-01T06:00:00.000Z",
+  } as const;
+  const required = new Set(requiredTopicIndex.map((topic) => topic.id));
+  assert.ok(required.size < topicIndex.length);
+  for (const topic of topicIndex) {
+    assert.ok(topicNeighbors(topic.id));
+    assert.equal(required.has(topic.id), topic.priority === "core");
+    state.notes["topic:" + topic.id] = "Study history";
+    state.bookmarks.push("topic:" + topic.id);
+    const evidence = topicEvidenceId(topic.id);
+    if (evidence) state.progress[evidence] = completed;
+    for (const lesson of topic.subtopics) {
+      assert.ok(lessonNeighbors(lesson.id));
+      state.progress[lesson.id] = completed;
+    }
+  }
+  assert.deepEqual(
+    parseImport(
+      JSON.stringify({
+        version: 1,
+        exportedAt: completed.completedAt,
+        data: state,
+      }),
+    ),
+    state,
+  );
+});
+test("optional practice within a required topic is retained without blocking the required sequence", () => {
+  const state = emptyState();
+  const completed = {
+    status: "completed",
+    completedAt: "2026-11-01T06:00:00.000Z",
+  } as const;
+  const mixed = requiredTopicIndex.find((topic) =>
+    topic.subtopics.some((lesson) => lesson.priority === "optional"),
+  );
+  assert.ok(mixed, "The focused curriculum includes optional lesson practice");
+  const optional = mixed.subtopics.find(
+    (lesson) => lesson.priority === "optional",
+  )!;
+  const required = mixed.subtopics.filter(
+    (lesson) => lesson.priority === "core",
+  );
+  assert.ok(required.length > 0);
+  for (const lesson of required) state.progress[lesson.id] = completed;
+  const evidence = topicEvidenceId(mixed.id);
+  if (evidence) state.progress[evidence] = completed;
+  assert.equal(topicStatus(mixed.subtopics, state, mixed.id), "completed");
+  assert.equal(state.progress[optional.id], undefined);
+  assert.ok(lessonNeighbors(optional.id));
+  assert.ok(
+    requiredOrderedLessons.every(({ lesson }) => lesson.id !== optional.id),
+  );
+  state.progress[optional.id] = completed;
+  assert.equal(
+    progress(requiredSubtopicIndex, state).completed,
+    required.length,
+  );
+  assert.deepEqual(stateSchema.parse(state), state);
 });
 test("weekly activity includes only real records in the local Monday-to-Sunday week", () => {
   const state = emptyState();

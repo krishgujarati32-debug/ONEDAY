@@ -71,6 +71,12 @@ export type Subtopic = {
   resources: string[];
 };
 export type Topic = {
+  stageId?: string;
+  category?: string;
+  learningDepth?: import("@/data/learning-path").LearningDepth;
+  mergedInto?: string;
+  referenceTopicIds?: string[];
+  focusedPractice?: string;
   depth?: import("@/data/course-v5-types").TopicDepth;
   id: string;
   slug: string;

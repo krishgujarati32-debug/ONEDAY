@@ -5,13 +5,16 @@ import { ArrowUpRight } from "lucide-react";
 import type { Resource, ResourceLearningMoment } from "@/lib/types";
 import {
   resourceContentTypes,
-  phaseNumber,
-  resourcePhase,
   resourceTopicById,
   stageLabel,
 } from "@/lib/resource-learning";
+import { learningStages } from "@/data/learning-path";
 import { projects } from "@/data/projects";
 import { BookmarkButton, Pill } from "./ui";
+function stageForTopic(id: string) {
+  const stageId = resourceTopicById[id]?.stageId;
+  return learningStages.find((stage) => stage.id === stageId);
+}
 function TopicLink({ id }: { id: string }) {
   const t = resourceTopicById[id];
   return t ? <Link href={"/learn/" + t.slug}>{t.title}</Link> : null;
@@ -28,11 +31,12 @@ function MomentPlan({
   expanded?: boolean;
 }) {
   const topic = resourceTopicById[m.topicId];
+  const stage = stageForTopic(m.topicId);
   return (
     <details className="resource-moment" open={expanded || undefined}>
       <summary>
-        {later ? "Read later · " : ""}Phase {phaseNumber(m.phaseNumber)} ·{" "}
-        {topic.title}
+        {later ? "Read later · " : ""}
+        {stage?.title} · {topic.title}
         {m.isPrimaryMoment ? " · Primary" : ""}
       </summary>
       <div className="resource-plan">
@@ -139,6 +143,8 @@ export function ResourceCard({
   const [guideOpen, setGuideOpen] = useState(false);
   const first = moments[0];
   const primary = r.learningMoments.find((m) => m.isPrimaryMoment)!;
+  const stage = stageForTopic(first.topicId);
+  const primaryStage = stageForTopic(primary.topicId);
   const upcoming = showUpcoming
     ? r.learningMoments.filter(
         (m) =>
@@ -160,13 +166,11 @@ export function ResourceCard({
       </h3>
       <p>{r.description}</p>
       <div className="resource-badges">
-        <Pill>Phase {phaseNumber(first.phaseNumber)}</Pill>
+        {stage && <Pill>{stage.title}</Pill>}
         <span>{stageLabel(r, first)}</span>
       </div>
       <div className="resource-placement">
-        <Link href={"/roadmap/" + resourcePhase(first.phaseNumber).slug}>
-          {resourcePhase(first.phaseNumber).shortTitle}
-        </Link>
+        {stage && <Link href={"/roadmap#" + stage.id}>{stage.title}</Link>}
         <TopicLink id={first.topicId} />
       </div>
       <p>
@@ -215,10 +219,7 @@ export function ResourceCard({
             ))}
             <div className="resource-plan resource-catalog-notes">
               <h4>Primary placement</h4>
-              <p>
-                Phase {phaseNumber(primary.phaseNumber)} ·{" "}
-                {resourcePhase(primary.phaseNumber).shortTitle}
-              </p>
+              <p>{primaryStage?.title}</p>
               <TopicLink id={primary.topicId} />
               <h4>Related topics</h4>
               <div className="resource-topic-links">

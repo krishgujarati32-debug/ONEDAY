@@ -5,7 +5,6 @@
     "/learn/foundation-json": "/learn/foundation-rest",
     "/projects/python-student-management-system": "/projects/python-engineering-toolkit",
     "/projects/data-analysis-and-ml-prediction": "/projects/end-to-end-machine-learning-pipeline",
-    "/projects/ml-prediction-api": "/projects/postgresql-backed-fastapi-service",
     "/projects/rag-document-assistant": "/projects/data-ingestion-rag-and-mcp-backend",
     "/projects/ccai-intelligent-model-router": "/projects/ccai-production-grade-multi-model-ai-platform",
     "/projects/postgresql-backed-backend-service": "/projects/postgresql-backed-fastapi-service",

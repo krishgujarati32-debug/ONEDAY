@@ -1,4 +1,5 @@
 import { phaseIndex, topicIndex } from "../src/lib/progress";
+import { learningStages } from "../src/data/learning-path";
 import { projects } from "../src/data/projects";
 import migration from "../src/data/v5-migration-map.json";
 async function main() {
@@ -34,9 +35,13 @@ async function main() {
               (entry) => path === "/learn/" + entry.slug,
             );
             const absent =
-              topic?.subtopics.filter(
-                (lesson) => !html.includes('id="' + lesson.id + '"'),
-              ) ?? [];
+              topic?.subtopics
+                .filter(
+                  (lesson) =>
+                    topic.priority !== "core" || lesson.priority === "core",
+                )
+                .filter((lesson) => !html.includes('id="' + lesson.id + '"')) ??
+              [];
             if (absent.length)
               failures.push(
                 path +
@@ -64,23 +69,19 @@ async function main() {
     )
   )
     failures.push("Search does not link to the specific self-attention lesson");
-  for (const [query, resourceId] of [
-    ["consumer group", "kafka"],
-    ["migration environment", "alembic"],
-    ["stdio clients", "mcp-sdk"],
+  for (const query of [
+    "kubernetes",
+    "kafka",
+    "cuda",
+    "vllm",
+    "multi-agent",
+    "terraform",
   ]) {
-    const response = await fetch(
-      new URL("/api/search?q=" + encodeURIComponent(query), origin),
-    );
-    const data = await response.json();
-    if (
-      !response.ok ||
-      !data.results?.some(
-        (r: { type: string; href: string }) =>
-          r.type === "Resource" && r.href === "/resources#" + resourceId,
-      )
-    )
-      failures.push("Resource metadata search failed: " + query);
+    const data = await (
+      await fetch(new URL("/api/search?q=" + query, origin))
+    ).json();
+    if (data.results.length)
+      failures.push("Excluded material appeared in search: " + query);
   }
   const resourceHtml = await (
     await fetch(new URL("/resources", origin))
@@ -90,6 +91,19 @@ async function main() {
     !resourceHtml.includes('id="mcp-sdk"')
   )
     failures.push("Missing reference index or canonical anchor");
+  const roadmapHtml = await (await fetch(new URL("/roadmap", origin))).text();
+  for (const stage of learningStages) {
+    const occurrences = roadmapHtml.split(`id="${stage.id}"`).length - 1;
+    if (occurrences !== 1)
+      failures.push(
+        `Learning stage ${stage.id}: expected one anchor, found ${occurrences}`,
+      );
+  }
+  if (
+    roadmapHtml.includes("Advanced Specialization") ||
+    learningStages.length !== 9
+  )
+    failures.push("Expected only the nine essential phases");
   const oldLesson = await fetch(
     new URL("/learn/javascript-and-typescript", origin),
     { redirect: "manual" },
@@ -119,19 +133,8 @@ async function main() {
   const production = await (
     await fetch(new URL("/roadmap/production-security-mlops", origin))
   ).text();
-  const foundationEnd = production.indexOf(
-    'href="/learn/v5-prod-secure-release"',
-  );
-  const checkpoint = production.indexOf('id="job-ready-foundation"');
-  const laterTopics = production.indexOf('href="/learn/docker-and-containers"');
-  if (
-    foundationEnd < 0 ||
-    checkpoint <= foundationEnd ||
-    laterTopics <= checkpoint
-  )
-    failures.push(
-      "The checkpoint must follow deployment fundamentals and precede advanced production topics",
-    );
+  if (!production.includes('id="job-ready-foundation"'))
+    failures.push("Missing practical evidence checkpoint");
   const state = await fetch(new URL("/api/state", origin));
   if (![200, 401].includes(state.status))
     failures.push("State endpoint failed");

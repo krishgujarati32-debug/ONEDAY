@@ -1,4 +1,5 @@
 import index from "@/data/index.json";
+import { learningStages } from "@/data/learning-path";
 import type { Resource, ResourceLearningMoment, ResourceStage } from "./types";
 export const resourceContentTypes: Record<Resource["contentType"], string> = {
   course: "Course",
@@ -13,8 +14,19 @@ export const resourceTopicById = Object.fromEntries(
   resourceTopics.map((t) => [t.id, t]),
 );
 const topicPosition = Object.fromEntries(
-  resourceTopics.map((t, i) => [t.id, i]),
+  learningStages
+    .flatMap((stage) =>
+      stage.categories.flatMap((category) =>
+        category.topics.map((topic) => topic.id),
+      ),
+    )
+    .map((id, i) => [id, i]),
 );
+type ResourceCatalogIndex = {
+  number: number;
+  shortTitle: string;
+  topics: { id: string; title: string }[];
+}[];
 export const resourcePhase = (n: number) => index.find((p) => p.number === n)!;
 export const phaseNumber = (n: number) => String(n).padStart(2, "0");
 export const resourceStages: Record<ResourceStage, string> = {
@@ -35,7 +47,10 @@ export function stageLabel(resource: Resource, m: ResourceLearningMoment) {
     later_reference: "OPTIONAL REFERENCE",
   }[m.stageType];
 }
-export function resourceSearchText(r: Resource, catalogIndex = index) {
+export function resourceSearchText(
+  r: Resource,
+  catalogIndex: ResourceCatalogIndex = index,
+) {
   const topicById =
     catalogIndex === index
       ? resourceTopicById
@@ -83,7 +98,7 @@ export type ResourceMatch = {
 export function filterResources(
   catalog: Resource[],
   f: ResourceFilters = {},
-  catalogIndex = index,
+  catalogIndex: ResourceCatalogIndex = index,
 ): ResourceMatch[] {
   const words = (f.query ?? "")
     .trim()
@@ -123,7 +138,7 @@ export function filterResources(
 }
 export function groupResourceMoments(
   matches: ResourceMatch[],
-  catalogIndex = index,
+  catalogIndex: ResourceCatalogIndex = index,
 ) {
   return catalogIndex.map((phase) => ({
     phase,
@@ -138,7 +153,7 @@ export function groupResourceMoments(
 export function topicResourceGroups(
   catalog: Resource[],
   topicId: string,
-  catalogIndex = index,
+  catalogIndex: ResourceCatalogIndex = index,
 ) {
   const positions =
     catalogIndex === index

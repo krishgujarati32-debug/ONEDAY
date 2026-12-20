@@ -27,11 +27,11 @@ export const operationCategories = [
         "v5-prod-compose",
         "v5-prod-image",
         "Run FastAPI, PostgreSQL and Redis as one local stack.",
-        "Test the API and its dependencies on a private network, adding RabbitMQ for the task exercise.",
+        "Test the API and its dependencies on a private network, including Redis for the Celery task exercise.",
         "Wire services, readiness and persistence through a checked Compose file.",
         "Start the local stack, write a record, restart the API and verify persistence and private service access.",
         "https://docs.docker.com/compose/",
-        { related: ["docker", "rabbitmq"] },
+        { related: ["docker", "redis", "celery"] },
       ],
       [
         "github-actions",

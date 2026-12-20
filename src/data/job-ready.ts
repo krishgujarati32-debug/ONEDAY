@@ -1,13 +1,13 @@
 export const jobReadyCriteria = [
   {
     id: "python-linux-git",
-    topicId: "v2-py-package",
+    topicId: "v2-py-venv",
     text: "Run and test a maintainable Python CLI in a clean environment. Use Linux to inspect an execution failure and show the Git diff for the fix.",
   },
   {
     id: "problem-solving",
-    topicId: "v2-dsa-selection",
-    text: "Solve an array or hash-table problem and a traversal problem. Explain complexity, boundary cases and why each structure fits.",
+    topicId: "v2-dsa-cost",
+    text: "Solve an array or hash-table problem and a search problem. Explain complexity, boundary cases and why each structure fits.",
   },
   {
     id: "database-api",
@@ -21,8 +21,8 @@ export const jobReadyCriteria = [
   },
   {
     id: "llm-rag",
-    topicId: "v5-ingest-replay",
-    text: "Call an LLM through a server-side credential, ingest PDF or HTML, retrieve authorized evidence and evaluate a cited answer and an unanswerable case.",
+    topicId: "8.3",
+    text: "Call an LLM through a server-side credential, ingest a text document, retrieve authorized evidence and evaluate a cited answer and an unanswerable case.",
   },
   {
     id: "redis",

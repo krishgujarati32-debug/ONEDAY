@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { projects, projectBySlug } from "@/data/projects";
+import { portfolioProjects, projects, projectBySlug } from "@/data/projects";
 import {
   legacyProjectBySlug,
   projectSuccessors,
 } from "@/data/curriculum-legacy-links";
 import { technologyByName } from "@/data/technologies";
-import { depthLabels } from "@/data/course-v5-types";
 import { resources } from "@/data/resources";
 import { lessonNeighbors } from "@/lib/progress";
-import { PageHeading } from "@/components/ui";
+import { BookmarkButton, PageHeading } from "@/components/ui";
 import { ProjectWorkspace } from "@/components/libraries";
 
 export function generateStaticParams() {
@@ -37,7 +36,7 @@ export default async function ProjectPage({ params }: Props) {
     }
     notFound();
   }
-  const position = projects.indexOf(project);
+  const position = portfolioProjects.indexOf(project);
   const relatedTopics = new Set(
     project.prerequisiteLessons?.map(
       (id) => lessonNeighbors(id)?.current.topic.id,
@@ -45,10 +44,11 @@ export default async function ProjectPage({ params }: Props) {
   );
   const references = resources.filter(
     (resource) =>
-      resource.relatedTopicIds.some((id) => relatedTopics.has(id)) ||
-      resource.learningMoments.some((moment) =>
-        moment.projectIds.includes(project.id),
-      ),
+      resource.priority === "core" &&
+      (resource.relatedTopicIds.some((id) => relatedTopics.has(id)) ||
+        resource.learningMoments.some((moment) =>
+          moment.projectIds.includes(project.id),
+        )),
   );
   return (
     <>
@@ -59,17 +59,13 @@ export default async function ProjectPage({ params }: Props) {
         eyebrow={project.subtitle.toUpperCase()}
         title={project.title}
         description={project.purpose}
+        action={<BookmarkButton itemKey={"project:" + project.id} />}
       />
       <div className="detail-layout">
         <div>
           <section className="content-card">
             <h2>Expected outcome</h2>
-            {project.targetDepth && (
-              <p>
-                Target depth {project.targetDepth} ·{" "}
-                {depthLabels[project.targetDepth]}
-              </p>
-            )}
+            {project.targetDepth && <p>L3 — Project Application</p>}
             <p>{project.result}</p>
             <h3>Architecture and data flow</h3>
             <p>{project.architecture}</p>
@@ -116,12 +112,14 @@ export default async function ProjectPage({ params }: Props) {
                 );
               })}
             </div>
-            <h3>Technology stack</h3>
+            <h3>Skills and technology stack</h3>
             <ul className="plain-list">
               {project.technologies.map((name) => (
                 <li key={name}>
-                  <strong>{name}</strong> ·{" "}
-                  {technologyByName.get(name)?.description}
+                  <strong>{name}</strong>
+                  {technologyByName.get(name) && (
+                    <> · {technologyByName.get(name)?.description}</>
+                  )}
                 </li>
               ))}
             </ul>
@@ -149,15 +147,15 @@ export default async function ProjectPage({ params }: Props) {
       </div>
       <nav className="prev-next" aria-label="Project navigation">
         {position > 0 ? (
-          <Link href={"/projects/" + projects[position - 1].slug}>
-            <ArrowLeft size={14} /> {projects[position - 1].title}
+          <Link href={"/projects/" + portfolioProjects[position - 1].slug}>
+            <ArrowLeft size={14} /> {portfolioProjects[position - 1].title}
           </Link>
         ) : (
           <span />
         )}
-        {position < projects.length - 1 ? (
-          <Link href={"/projects/" + projects[position + 1].slug}>
-            {projects[position + 1].title} <ArrowRight size={14} />
+        {position >= 0 && position < portfolioProjects.length - 1 ? (
+          <Link href={"/projects/" + portfolioProjects[position + 1].slug}>
+            {portfolioProjects[position + 1].title} <ArrowRight size={14} />
           </Link>
         ) : (
           <Link href="/dashboard">

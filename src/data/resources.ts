@@ -2,6 +2,7 @@ import type { Resource, ResourceLearningMoment } from "@/lib/types";
 import { resources as legacyResources } from "./legacy-resources";
 import { phaseForTopic } from "./course-sequence";
 import { referenceGuidance } from "./reference-guidance";
+import { focusedResourceIds, planById } from "./learning-path";
 
 const newReferences = [
   [
@@ -77,6 +78,24 @@ const newReferences = [
 ] as const;
 
 const placements = [
+  [
+    "web",
+    "0.3",
+    "How the web works, DNS and HTTP",
+    "Follow a request from a browser to a server and label the host, port and response.",
+  ],
+  [
+    "maths",
+    "2.1",
+    "Linear equations and graphs of functions",
+    "Evaluate y = 2x + 1 for three values of x and plot the results.",
+  ],
+  [
+    "prompt-engineering",
+    "6.7",
+    "Instructions, examples and context",
+    "Ask for a label from a fixed set and test the same prompt on three short messages.",
+  ],
   [
     "pypdf",
     "v5-ingest-pdf",
@@ -240,6 +259,12 @@ const placements = [
     "Verify a tenant-specific key expires at its declared TTL.",
   ],
   [
+    "celery",
+    "v5-sys-workers",
+    "First steps, brokers, workers, task states and retries",
+    "Submit an idempotent background task with Celery and a Redis broker, then exercise one retry.",
+  ],
+  [
     "kafka",
     "9.4",
     "Key Concepts and consumer group behavior",
@@ -320,6 +345,9 @@ const placements = [
 ] as const;
 
 const referenceLessons: Record<string, string> = {
+  web: "0.3.1",
+  maths: "2.1.10",
+  "prompt-engineering": "6.7.6",
   pypdf: "v5-ingest-pdf-study",
   beautifulsoup: "v5-ingest-html-study",
   cs50: "0.1.8",
@@ -347,6 +375,7 @@ const referenceLessons: Record<string, string> = {
   owasp: "10.2.1",
   builders: "9.5.19",
   redis: "9.2.1",
+  celery: "v5-sys-workers-study",
   kafka: "9.4.12",
   docker: "10.5.1",
   "github-actions": "10.7.4",
@@ -371,13 +400,24 @@ const relatedProjects: Record<string, string[]> = {
   python: ["portfolio-python-toolkit"],
   pytest: ["portfolio-python-toolkit", "portfolio-postgres-api"],
   postgres: ["portfolio-postgres-api", "portfolio-data-ingestion-rag-mcp"],
-  fastapi: ["portfolio-postgres-api", "portfolio-data-ingestion-rag-mcp"],
+  fastapi: [
+    "portfolio-postgres-api",
+    "portfolio-data-ingestion-rag-mcp",
+    "portfolio-ml-pipeline",
+    "portfolio-multi-llm-router",
+    "portfolio-ccai",
+  ],
   sqlalchemy: ["portfolio-postgres-api"],
   alembic: ["portfolio-postgres-api"],
   sklearn: ["portfolio-ml-pipeline"],
   pgvector: ["portfolio-data-ingestion-rag-mcp"],
   "mcp-sdk": ["portfolio-data-ingestion-rag-mcp"],
-  redis: ["portfolio-ccai"],
+  redis: ["portfolio-ccai", "portfolio-multi-llm-router"],
+  celery: ["portfolio-ccai"],
+  numpy: ["portfolio-ml-pipeline"],
+  pandas: ["portfolio-ml-pipeline"],
+  huggingface: ["portfolio-multi-llm-router"],
+  "github-actions": ["portfolio-ccai"],
   kafka: ["portfolio-ccai"],
   aws: ["portfolio-ccai"],
   locust: ["portfolio-ccai"],
@@ -385,6 +425,18 @@ const relatedProjects: Record<string, string[]> = {
 };
 
 const readingOverrides: Record<string, Partial<ResourceLearningMoment>> = {
+  celery: {
+    prerequisiteTopicIds: ["v5-sys-redis", "7.2"],
+    startWhen:
+      "After implementing a Redis connection and a FastAPI endpoint, read the Celery task and worker examples before creating a separate worker.",
+    whyAtThisStage:
+      "A slow AI or document-processing request needs durable background execution when it cannot finish within the request deadline.",
+    completionCriteria: [
+      "A worker processes one task. A bounded retry and stable job ID prevent duplicate logical results.",
+    ],
+    nextStep:
+      "Add bounded retries and terminal failure recording in the next background-job topic.",
+  },
   pypdf: {
     prerequisiteTopicIds: ["v5-ingest-design"],
     recommendedTiming: "Before implementing your first PDF extractor.",
@@ -469,6 +521,7 @@ export const resources = placements.flatMap(
     )
       return [];
     const phaseNumber = phaseForTopic(topicId)!;
+
     const source = existing ?? {
       id,
       title: added![1],
@@ -538,7 +591,7 @@ export const resources = placements.flatMap(
         completionCriteria: [revisit.criterion],
         nextStep:
           "Use the tested behavior as evidence in the associated project milestone.",
-        advanced: revisit.advanced,
+        advanced: revisit.advanced || !planById.has(revisit.topic),
       });
     }
     return [
@@ -553,7 +606,7 @@ export const resources = placements.flatMap(
                 "Official serving documentation and the benchmark CLI were inspected. The V5 HTTPS check reached the official documentation.",
             }
           : {}),
-        priority: "core",
+        priority: focusedResourceIds.has(id) ? "core" : "optional",
         phases: [...new Set(learningMoments.map((entry) => entry.phaseNumber))],
         relatedTopicIds: learningMoments.map((entry) => entry.topicId),
         learningMoments,

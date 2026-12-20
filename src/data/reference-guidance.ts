@@ -6,6 +6,24 @@ type Guidance = readonly [
 ];
 
 export const referenceGuidance: Record<string, Guidance> = {
+  web: [
+    ["v2-code-review"],
+    "Once you can open a repository in your browser, trace how the page arrives.",
+    "Understanding the request path helps separate a name lookup failure from an application error.",
+    "You can point out where the name becomes an address and where the response originates.",
+  ],
+  maths: [
+    ["v2-db-columns"],
+    "After working with numeric columns, use a column value as the input to a function.",
+    "You will use the same calculation to interpret a simple regression model.",
+    "Your graph crosses the vertical axis at one and rises by two per input unit.",
+  ],
+  "prompt-engineering": [
+    ["7.4"],
+    "Once your Python code can send a request, try a classification task.",
+    "A small test set shows whether changing an instruction improves the output.",
+    "You can compare each returned label with the expected one and describe one error.",
+  ],
   cs50: [
     ["0.1"],
     "After seeing how memory represents a value and before converting byte examples by hand.",

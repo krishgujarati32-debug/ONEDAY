@@ -1,85 +1,50 @@
 "use client";
 import Link from "next/link";
+import { useEffect } from "react";
 import {
-  ArrowRight,
-  ArrowUpRight,
   BookOpen,
+  CheckCircle2,
+  ChevronDown,
   ChevronRight,
-  Clock3,
-  Layers3,
 } from "lucide-react";
-import { phaseIndex, topicStatus } from "@/lib/progress";
+import {
+  learningDepthLabels,
+  learningStages,
+  type LearningDepth,
+} from "@/data/learning-path";
+import {
+  phaseIndex,
+  topicIndex,
+  topicStatus,
+  progress,
+  nextLearningStep,
+} from "@/lib/progress";
 import { useLearning } from "./learning-provider";
-import { LiveProgress, Time } from "./ui";
+import { LiveProgress, Pill, Time } from "./ui";
 export type PhaseSummary = (typeof phaseIndex)[number];
 export type TopicSummary = PhaseSummary["topics"][number];
-export function PhaseCard({ phase }: { phase: PhaseSummary }) {
-  const items = phase.topics.flatMap((t) => t.subtopics);
-  return (
-    <article className="phase-card">
-      <div className="between">
-        <span
-          className="phase-icon"
-          style={{ color: phase.color, background: phase.color + "16" }}
-        >
-          <Layers3 size={22} />
-        </span>
-      </div>
-      <span className="eyebrow phase-eyebrow">
-        PHASE {String(phase.number).padStart(2, "0")}
-      </span>
-      <h2>
-        <Link href={"/roadmap/" + phase.slug}>
-          {phase.title}
-          <ArrowUpRight size={19} />
-        </Link>
-      </h2>
-      <p>{phase.purpose}</p>
-      <div className="phase-card-metadata">
-        <span>
-          <BookOpen size={14} />
-          {phase.topics.length} topics
-        </span>
-        <span>
-          <Clock3 size={14} />
-          {phase.weeks}
-        </span>
-      </div>
-      <small className="phase-why">Why: {phase.why}</small>
-      <div className="between phase-card-tags">
-        <span className="capitalize">{phase.difficulty}</span>
-        <span>{items.length} lessons</span>
-      </div>
-      <LiveProgress items={items} />
-      <div className="phase-card-bottom">
-        <span>
-          {phase.number === 1
-            ? "Start here"
-            : "After Phase " + String(phase.number - 1).padStart(2, "0")}
-        </span>
-        <Link
-          href={"/roadmap/" + phase.slug}
-          aria-label={"Explore " + phase.shortTitle}
-        >
-          <ArrowRight size={18} />
-        </Link>
-      </div>
-    </article>
-  );
-}
+
 export function TopicCard({
   topic,
   number,
+  compact = false,
 }: {
   topic: TopicSummary;
   number?: number;
+  compact?: boolean;
 }) {
   const { state } = useLearning();
-  const status = topicStatus(topic.subtopics, state, topic.id);
+  const lessonItems =
+    topic.priority === "core"
+      ? topic.subtopics.filter((lesson) => lesson.priority === "core")
+      : topic.subtopics;
+  const status = topicStatus(lessonItems, state, topic.id);
   return (
-    <article className="topic-card">
+    <article className={`topic-card ${compact ? "focused-topic-card" : ""}`}>
       <div className="topic-order">
-        {number !== undefined ? (
+        {status === "completed" ? (
+          <CheckCircle2 size={19} />
+        ) : number !== undefined ? (
           String(number).padStart(2, "0")
         ) : (
           <BookOpen size={19} />
@@ -90,19 +55,36 @@ export function TopicCard({
           <span className="tiny-text capitalize">
             {status.replaceAll("_", " ")}
           </span>
+          <Pill tone="purple">
+            {topic.learningDepth} ·{" "}
+            {learningDepthLabels[topic.learningDepth as LearningDepth]}
+          </Pill>
         </div>
         <h3>
           <Link href={"/learn/" + topic.slug}>{topic.title}</Link>
         </h3>
-        <p>{topic.description}</p>
+        {!compact && <p>{topic.description}</p>}
         <div className="topic-meta">
-          <span>{topic.subtopics.length} lessons</span>
+          <span>
+            {lessonItems.length}{" "}
+            {lessonItems.length === 1 ? "lesson" : "lessons"}
+          </span>
           <span>·</span>
-          <Time hours={topic.hours} />
+          <Time
+            hours={
+              lessonItems.reduce((total, lesson) => total + lesson.minutes, 0) /
+              60
+            }
+          />
           <span>·</span>
-          <span className="capitalize">{topic.difficulty}</span>
+          <span>
+            {topic.resources.length
+              ? `${topic.resources.length} resource`
+              : "Resource Needed"}
+          </span>
+          {!compact && <span>· {topic.category}</span>}
         </div>
-        <LiveProgress items={topic.subtopics} />
+        <LiveProgress items={lessonItems} />
       </div>
       <Link
         className="topic-arrow"
@@ -114,12 +96,107 @@ export function TopicCard({
     </article>
   );
 }
-export function RoadmapExplorer() {
+
+const topicById = new Map(topicIndex.map((topic) => [topic.id, topic]));
+type Stage = (typeof learningStages)[number];
+
+function topicsFor(category: Stage["categories"][number]) {
+  return category.topics.map(({ id }) => topicById.get(id)!);
+}
+
+function LearningStage({ stage, open }: { stage: Stage; open: boolean }) {
+  const { state } = useLearning();
+  const number = learningStages.indexOf(stage) + 1;
+  const currentTopic = nextLearningStep(state)?.topic.id;
+  const topics = stage.categories.flatMap(topicsFor);
+  const result = progress(
+    topics.flatMap((topic) =>
+      topic.priority === "core"
+        ? topic.subtopics.filter((lesson) => lesson.priority === "core")
+        : topic.subtopics,
+    ),
+    state,
+  );
   return (
-    <div className="phase-grid">
-      {phaseIndex.map((phase) => (
-        <PhaseCard key={phase.id} phase={phase} />
+    <details id={stage.id} className="focused-stage" open={open || undefined}>
+      <summary>
+        <span className="stage-number">{number}</span>
+        <span className="stage-title">
+          <strong>{stage.title}</strong>
+          <small>
+            {topics.length} topics · {result.completed}/{result.total} lessons
+            complete
+          </small>
+        </span>
+        <ChevronDown className="stage-chevron" size={21} />
+      </summary>
+      <div className="focused-stage-body">
+        <p>{stage.purpose}</p>
+        {number > 1 && (
+          <p className="muted">
+            Before this phase, complete {learningStages[number - 2].title}.
+          </p>
+        )}
+        {stage.categories.map((category) => (
+          <details
+            key={category.title}
+            className="focused-category"
+            open={open && category.topics.some((t) => t.id === currentTopic)}
+          >
+            <summary>
+              {category.title} · {category.topics.length} topics
+            </summary>
+            <div className="topic-list">
+              {topicsFor(category).map((topic) => (
+                <TopicCard
+                  key={topic.id}
+                  topic={topic}
+                  number={topics.indexOf(topic) + 1}
+                  compact
+                />
+              ))}
+            </div>
+          </details>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+export function RoadmapExplorer() {
+  const { state } = useLearning();
+  const current = nextLearningStep(state);
+  useEffect(() => {
+    const revealStage = () => {
+      const id = location.hash.slice(1);
+      if (!learningStages.some((stage) => stage.id === id)) return;
+      const element = document.getElementById(id);
+      if (!(element instanceof HTMLDetailsElement)) return;
+      element.open = true;
+      element.scrollIntoView({ block: "start" });
+    };
+    const timer = setTimeout(revealStage, 60);
+    window.addEventListener("hashchange", revealStage);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("hashchange", revealStage);
+    };
+  }, []);
+  return (
+    <div className="focused-roadmap">
+      {learningStages.map((stage) => (
+        <LearningStage
+          key={stage.id}
+          stage={stage}
+          open={stage.id === current?.topic.stageId}
+        />
       ))}
+      <Link
+        className="text-link"
+        href="/roadmap/production-security-mlops#job-ready-foundation"
+      >
+        Review your practical evidence <ChevronRight size={16} />
+      </Link>
     </div>
   );
 }

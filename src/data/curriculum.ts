@@ -36,6 +36,21 @@ import {
 } from "./course-v5-types";
 import v5Baseline from "./v5-baseline.json";
 import { jobReadyCriteria } from "./job-ready";
+import {
+  planById,
+  focusedPractice,
+  focusedPrerequisites,
+  mergedTopicInto,
+  type LearningDepth,
+} from "./learning-path";
+
+export type FocusedTopic = Topic & {
+  stageId: string;
+  category: string;
+  learningDepth: LearningDepth;
+  referenceTopicIds: string[];
+};
+export type FocusedPhase = Omit<Phase, "topics"> & { topics: FocusedTopic[] };
 
 const colors = [
   "#7360d9",
@@ -240,8 +255,7 @@ function withPublishedLessons(source: Topic): Topic {
   };
 }
 
-let precedingTopic: Topic | undefined;
-export const phases: Phase[] = sequence.map((entry, index) => {
+export const phases: FocusedPhase[] = sequence.map((entry, index) => {
   const number = index + 1;
   const difficulty =
     number <= 5 ? "beginner" : number <= 10 ? "intermediate" : "advanced";
@@ -257,7 +271,9 @@ export const phases: Phase[] = sequence.map((entry, index) => {
   const sources = depthRows
     ? materializeDepthBatch(number, depthRows, published)
     : [...published];
-  const topics = sources.map((source): Topic => {
+  const topics = sources.map((source): FocusedTopic => {
+    const plan = planById.get(source.id);
+    const practice = focusedPractice[source.id];
     const topicResources = resources.filter((resource) =>
       resource.relatedTopicIds.includes(source.id),
     );
@@ -266,9 +282,47 @@ export const phases: Phase[] = sequence.map((entry, index) => {
       .filter((lesson) => !excludedLessons.has(lesson.id))
       .map((lesson) => ({
         ...lesson,
+        ...(lesson.id === "1.1.1"
+          ? {
+              study: [
+                "Install Python 3 for your operating system.",
+                "Open a terminal and check which Python version it can run.",
+              ],
+              workedExample:
+                "Run python --version. If your system uses python3 or py, run python3 --version or py --version and use that command in the next lesson.",
+              why: "A version check confirms your terminal can find Python before you try to run a file.",
+              application:
+                "Check the version before running a project on another computer.",
+              exercise:
+                "Open a new terminal and repeat the version check. Write down the command that works and the version it prints.",
+              criteria: [
+                "Run the command without help.",
+                "Identify the major version in the output.",
+              ],
+            }
+          : {}),
+        ...(lesson.id === "1.1-exercise"
+          ? {
+              study: [
+                "Save a plain text file with a .py extension.",
+                "Run the script from its folder and read the output.",
+              ],
+              workedExample:
+                "Save print('Hello') in hello.py. Open the terminal in that folder and run python hello.py. You should see Hello on its own line.",
+              why: "Saving the instructions in a file makes the same program easy to run again.",
+              application:
+                "If your editor runs a different Python version, compare the version it shows with your terminal.",
+              exercise:
+                "Add a second print line, save the file and predict the order of the messages. Run it again using the command from the first lesson.",
+              criteria: [
+                "Both messages appear in order.",
+                "The terminal and editor use the intended Python installation.",
+              ],
+            }
+          : {}),
         ...(source.depth ? { targetDepth: source.depth.targetDepth } : {}),
         contributesToJobReadyCheckpoint: checkpointTopics.has(source.id),
-        priority: "core",
+        priority: plan?.lessonIds.includes(lesson.id) ? "core" : "optional",
         resources: [
           ...new Set([
             ...(lesson.workedExample ? lesson.resources : []),
@@ -284,19 +338,74 @@ export const phases: Phase[] = sequence.map((entry, index) => {
           ]),
         ],
       }));
-    const topic: Topic = {
+    if (plan) {
+      const order = new Map(plan.lessonIds.map((id, index) => [id, index]));
+      subtopics.sort(
+        (a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity),
+      );
+    }
+    const firstLesson = subtopics[0];
+    const purpose = firstLesson?.why.split(" This lesson focuses on")[0];
+    const topic: FocusedTopic = {
       ...source,
+      ...(plan && purpose && purpose !== source.why ? { why: purpose } : {}),
+      ...(source.id === "1.1"
+        ? {
+            explanation:
+              "A program is a set of instructions. Python reads them from a file and runs them in order. The instruction print('Hello') displays Hello in the terminal.",
+            why: "Running a file lets you change one instruction at a time and see its effect. You’ll use that same loop to test every program you build.",
+          }
+        : {}),
+      ...(source.id === "v2-py-values"
+        ? {
+            explanation:
+              "A variable gives a value a name. For example, count = 3 stores a whole number, while name = 'Sam' stores text. The type determines what Python can do with each value.",
+          }
+        : {}),
+      ...(source.id === "v5-sys-limiter"
+        ? {
+            explanation:
+              "A fixed-window limiter counts each user’s requests in a time interval. Once a user reaches the limit, new requests are rejected until the next interval starts.",
+          }
+        : {}),
+      stageId: plan?.stageId ?? "",
+      category: plan?.category ?? "",
+      priority: plan ? "core" : "optional",
       phase: number,
       difficulty,
-      priority: "core",
-      prerequisites: precedingTopic ? [precedingTopic.id] : [],
+      learningDepth: plan?.depth ?? "L1",
+      mergedInto: mergedTopicInto[source.id],
+      referenceTopicIds: Object.entries(mergedTopicInto)
+        .filter(([, target]) => target === source.id)
+        .map(([id]) => id),
+      focusedPractice: practice?.task,
+      ...(practice
+        ? {
+            assignment: practice.task,
+            depth: source.depth && {
+              ...source.depth,
+              practiceEvidence: practice.task,
+              ...(source.id === "1.1"
+                ? {
+                    whatToLearn: [
+                      "Python 3 and the terminal",
+                      "Saving and running a .py file",
+                      "Printing text and reading the output",
+                    ],
+                  }
+                : {}),
+              whatTheLearnerMustBeAbleToDo: practice.task,
+              completionCriteria: practice.checks,
+            },
+          }
+        : {}),
+      prerequisites: focusedPrerequisites(source.id),
       guidance: [],
-      resources: ownedResources,
+      resources: plan ? (plan.resource ? [plan.resource] : []) : ownedResources,
       subtopics,
       hours:
         subtopics.reduce((total, lesson) => total + lesson.minutes, 0) / 60,
     };
-    precedingTopic = topic;
     return topic;
   });
   return {
@@ -352,5 +461,5 @@ export const lessonCounts = {
   phases: phases.length,
   topics: topics.length,
   subtopics: subtopics.length,
-  core: subtopics.length,
+  core: subtopics.filter((lesson) => lesson.priority === "core").length,
 };

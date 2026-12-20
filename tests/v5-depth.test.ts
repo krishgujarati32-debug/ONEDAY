@@ -12,6 +12,7 @@ import v5Baseline from "../src/data/v5-baseline.json";
 import {
   lessonNeighbors,
   nextLearningStep,
+  requiredTopicIndex,
   topicEvidenceId,
   topicStatus,
 } from "../src/lib/progress";
@@ -23,8 +24,8 @@ const completed = {
 } as const;
 
 test("completing existing lessons leads to separately recorded topic practice", () => {
-  const first = phases[0].topics[0];
-  const second = phases[0].topics[1];
+  const first = requiredTopicIndex[0];
+  const second = requiredTopicIndex[1];
   const state = emptyState();
   for (const lesson of first.subtopics) state.progress[lesson.id] = completed;
   assert.equal(topicStatus(first.subtopics, state, first.id), "in_progress");

@@ -1,50 +1,67 @@
 import { resourceSearchText } from "@/lib/resource-learning";
 import { NextRequest, NextResponse } from "next/server";
-import { phases, topics } from "@/data/curriculum";
-import { projects } from "@/data/projects";
+import { topicById } from "@/data/curriculum";
+import { learningStages, plans } from "@/data/learning-path";
+import { portfolioProjects } from "@/data/projects";
 import { technologies } from "@/data/technologies";
 import { resources } from "@/data/resources";
+const topics = plans.map((plan) => ({
+  ...topicById[plan.id],
+  title: plan.title,
+}));
 const records = [
-  ...phases.map((p) => ({
-    label: p.shortTitle,
+  ...learningStages.map((stage) => ({
+    label: stage.title,
     type: "Phase",
-    description: p.purpose,
-    href: "/roadmap/" + p.slug,
+    description: stage.purpose,
+    href: "/roadmap#" + stage.id,
+    priority: "core",
   })),
   ...topics.map((t) => ({
     label: t.title,
     type: "Topic",
     description: t.explanation,
     href: "/learn/" + t.slug,
+    priority: t.priority,
   })),
   ...topics.flatMap((t) =>
-    t.subtopics.map((s) => ({
-      label: s.title,
-      type: "Lesson",
-      description: t.title + " · " + s.explanation,
-      href: "/learn/" + t.slug + "#" + s.id,
-    })),
+    t.subtopics
+      .filter((lesson) => lesson.priority === "core")
+      .map((s) => ({
+        label: s.title,
+        type: "Lesson",
+        description: t.title + " · " + s.explanation,
+        href: "/learn/" + t.slug + "#" + s.id,
+        priority: s.priority,
+      })),
   ),
-  ...projects.map((p) => ({
+  ...portfolioProjects.map((p) => ({
     label: p.title,
     type: "Project",
     description: p.purpose,
     href: "/projects/" + p.slug,
+    priority: "core",
   })),
-  ...technologies.map((t) => ({
-    label: t.name,
-    type: "Technology",
-    description: t.description,
-    href: "/technology-stack#" + t.id,
-    searchText: t.names.join(" "),
-  })),
-  ...resources.map((r) => ({
-    label: r.title,
-    type: "Resource",
-    description: r.provider + " · " + r.description,
-    href: "/resources#" + r.id,
-    searchText: resourceSearchText(r),
-  })),
+  ...technologies
+    .filter((t) => t.status === "core")
+    .map((t) => ({
+      label: t.name,
+      type: "Technology",
+      description: t.description,
+      href: "/technology-stack#" + t.id,
+      searchText: t.names.join(" "),
+      priority: t.status,
+    })),
+  ...resources
+    .filter((r) => r.priority === "core")
+    .map((r) => ({
+      label: r.title,
+      type: "Resource",
+      description: r.provider + " · " + r.description,
+      href: "/resources#" + r.id,
+      searchText: resourceSearchText(r),
+      priority: r.priority,
+    })),
 ];
 export async function GET(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get("q") ?? "")
@@ -53,7 +70,9 @@ export async function GET(request: NextRequest) {
     .slice(0, 100);
   if (!q)
     return NextResponse.json({
-      results: records.filter((r) => r.type === "Phase").slice(0, 6),
+      results: records
+        .filter((r) => r.type === "Phase" && r.priority === "core")
+        .slice(0, 6),
     });
   const words = q.split(/\s+/);
   const results = records
@@ -73,7 +92,8 @@ export async function GET(request: NextRequest) {
     .sort(
       (a, b) =>
         Number(b.label.toLowerCase().includes(q)) -
-        Number(a.label.toLowerCase().includes(q)),
+          Number(a.label.toLowerCase().includes(q)) ||
+        Number(b.priority === "core") - Number(a.priority === "core"),
     )
     .slice(0, 40);
   return NextResponse.json({

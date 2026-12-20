@@ -1,4 +1,8 @@
-# ONEDAY Technology Stack
+# Current technology stack
+
+The visible library contains 22 cards for the approved stack, including supporting skills named in the nine phases and two API integrations for the router. The [roadmap audit](roadmap-audit.md) documents the selection. The following historical record describes the previous 84-card release and its tests.
+
+## Historical technology catalog
 
 ## Restoration
 
